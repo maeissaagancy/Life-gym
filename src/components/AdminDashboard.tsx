@@ -1,3 +1,4 @@
+import { GymEntryScanner } from './GymEntryScanner.tsx';
 import React, { useState, useEffect } from 'react';
 import { useLifeGym } from '../context/LifeGymContext.tsx';
 import {
@@ -976,6 +977,7 @@ export const AdminDashboard: React.FC = () => {
 
         {/* Dedicated Inner Scrollable Area for Active Tab Content Only */}
         <div className="lifegym-main-viewport-scroll space-y-4 pr-0.5 pb-2">
+        {mainTab === 'dashboard' && activeStaff.active && hasStaffPermission(activeStaff.roleCode, 'record_attendance') && <GymEntryScanner key={activeStaff.id} staffUid={activeStaff.uid} /> }
         {/* =========================================================
             TAB 1: DASHBOARD OVERVIEW (الرئيسية — بطاقات الإحصائيات ثابتة + العضويات القريبة من الانتهاء بعرض الصفحة مع سكرول داخلي فقط)
            ========================================================= */}
