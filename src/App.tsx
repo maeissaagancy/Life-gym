@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { LifeGymProvider, useLifeGym } from './context/LifeGymContext.tsx';
 import { PublicWebsite } from './components/PublicWebsite.tsx';
 import { CustomerPortal } from './components/CustomerPortal.tsx';
@@ -12,7 +12,21 @@ import { AuthAndSubscriptionModals } from './components/AuthAndSubscriptionModal
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 const MainRouter: React.FC = () => {
-  const { viewMode, isCustomerAuthenticated, toasts, dismissToast } = useLifeGym();
+  const { viewMode, setViewMode, isCustomerAuthenticated, toasts, dismissToast } = useLifeGym();
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('member-app') === '1') setViewMode('portal');
+  }, [setViewMode]);
+  useEffect(() => {
+    if (viewMode !== 'portal') return;
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = '/member.webmanifest';
+    document.head.appendChild(link);
+    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/member-sw.js').catch(console.warn);
+    }
+    return () => link.remove();
+  }, [viewMode]);
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#0A0D0B] text-white font-['Tajawal',sans-serif]">
