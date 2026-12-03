@@ -1,0 +1,6 @@
+{
+  "name": "LIFE GYM | لايف جيم — نادي اللياقة والألعاب القتالية",
+  "description": "الموقع الرسمي والنظام المتكامل لإدارة نادي لايف جيم بالرياض — اشتراكات اللياقة البدنية، الكونغ فو، الكيك بوكسينج، وبوابة العملاء وأولياء الأمور.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

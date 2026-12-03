@@ -1,0 +1,259 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'reflectagencyksa@gmail.com'
+      );
+    }
+
+    // Validation Helpers
+    function isValidCustomerProfile(data) {
+      return data.keys().hasAll([
+        'uid', 'fullName', 'nationalId', 'email', 'phone',
+        'calendarType', 'birthDateOriginal', 'birthDateGregorian',
+        'emailVerified', 'accountStatus', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'fullName', 'nationalId', 'email', 'phone',
+        'calendarType', 'birthDateOriginal', 'birthDateGregorian',
+        'emailVerified', 'accountStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+      data.nationalId is string && data.nationalId.size() == 10 && data.nationalId.matches('^[12][0-9]{9}$') &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+      data.phone is string && data.phone.size() == 13 && data.phone.matches('^\\+9665[0-9]{8}$') &&
+      data.calendarType is string && (data.calendarType == 'gregorian' || data.calendarType == 'hijri') &&
+      data.birthDateOriginal is string && data.birthDateOriginal.size() == 10 &&
+      data.birthDateGregorian is string && data.birthDateGregorian.size() == 10 &&
+      data.emailVerified is bool &&
+      data.accountStatus is string && (
+        data.accountStatus == 'pending_verification' ||
+        data.accountStatus == 'pending_setup' ||
+        data.accountStatus == 'active' ||
+        data.accountStatus == 'suspended'
+      ) &&
+      data.createdAt is timestamp &&
+      (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidDependentProfile(data) {
+      return data.keys().hasAll([
+        'id', 'guardianUid', 'fullName', 'nationalId', 'relationship',
+        'calendarType', 'birthDateOriginal', 'birthDateGregorian',
+        'guardianConsent', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'guardianUid', 'linkedAccountUid', 'fullName', 'nationalId',
+        'relationship', 'calendarType', 'birthDateOriginal', 'birthDateGregorian',
+        'guardianConsent', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id.size() >= 1 && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.guardianUid is string && data.guardianUid.size() >= 1 && data.guardianUid.size() <= 128 && data.guardianUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+      (!('linkedAccountUid' in data) || (data.linkedAccountUid is string && data.linkedAccountUid.size() <= 128)) &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+      data.nationalId is string && data.nationalId.size() == 10 && data.nationalId.matches('^[12][0-9]{9}$') &&
+      data.relationship is string && data.relationship.size() >= 2 && data.relationship.size() <= 40 &&
+      data.calendarType is string && (data.calendarType == 'gregorian' || data.calendarType == 'hijri') &&
+      data.birthDateOriginal is string && data.birthDateOriginal.size() == 10 &&
+      data.birthDateGregorian is string && data.birthDateGregorian.size() == 10 &&
+      data.guardianConsent is bool && data.guardianConsent == true &&
+      data.createdAt is timestamp &&
+      (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidSubscriptionRequest(data) {
+      return data.keys().hasAll([
+        'id', 'requestNumber', 'requesterUid', 'beneficiaryType', 'beneficiaryId',
+        'beneficiaryName', 'planCategory', 'planId', 'planName',
+        'amountSar', 'requestStatus', 'paymentStatus', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'requestNumber', 'requesterUid', 'beneficiaryType', 'beneficiaryId',
+        'beneficiaryName', 'planCategory', 'planId', 'planName',
+        'amountSar', 'requestStatus', 'paymentStatus', 'createdAt', 'updatedAt'
+      ]) &&
+      data.id is string && data.id.size() >= 1 && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.requestNumber is string && data.requestNumber.size() >= 3 && data.requestNumber.size() <= 40 &&
+      data.requesterUid is string && data.requesterUid.size() >= 1 && data.requesterUid.size() <= 128 && data.requesterUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.beneficiaryType is string && (data.beneficiaryType == 'self' || data.beneficiaryType == 'dependent') &&
+      data.beneficiaryId is string && data.beneficiaryId.size() >= 1 && data.beneficiaryId.size() <= 128 &&
+      data.beneficiaryName is string && data.beneficiaryName.size() >= 2 && data.beneficiaryName.size() <= 120 &&
+      data.planCategory is string && (data.planCategory == 'gym' || data.planCategory == 'martial_arts') &&
+      data.planId is string && data.planId.size() >= 1 && data.planId.size() <= 128 &&
+      data.planName is string && data.planName.size() >= 2 && data.planName.size() <= 120 &&
+      data.amountSar is number && data.amountSar >= 0 && data.amountSar <= 100000 &&
+      data.requestStatus is string && (
+        data.requestStatus == 'pending_review' ||
+        data.requestStatus == 'approved' ||
+        data.requestStatus == 'rejected' ||
+        data.requestStatus == 'cancelled'
+      ) &&
+      data.paymentStatus is string && (
+        data.paymentStatus == 'unverified' ||
+        data.paymentStatus == 'verified' ||
+        data.paymentStatus == 'rejected'
+      ) &&
+      data.createdAt is timestamp &&
+      (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidWebsiteConfig(data) {
+      return data.keys().hasAll([
+        'id', 'heroTitle', 'heroSubtitle', 'aboutTitle', 'aboutText',
+        'phone', 'whatsapp', 'address', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id', 'heroTitle', 'heroSubtitle', 'aboutTitle', 'aboutText',
+        'phone', 'whatsapp', 'address', 'updatedAt'
+      ]) &&
+      data.id is string && data.id.size() >= 1 && data.id.size() <= 128 &&
+      data.heroTitle is string && data.heroTitle.size() >= 2 && data.heroTitle.size() <= 200 &&
+      data.heroSubtitle is string && data.heroSubtitle.size() >= 2 && data.heroSubtitle.size() <= 300 &&
+      data.aboutTitle is string && data.aboutTitle.size() >= 2 && data.aboutTitle.size() <= 200 &&
+      data.aboutText is string && data.aboutText.size() >= 2 && data.aboutText.size() <= 2000 &&
+      data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30 &&
+      data.whatsapp is string && data.whatsapp.size() >= 5 && data.whatsapp.size() <= 30 &&
+      data.address is string && data.address.size() >= 5 && data.address.size() <= 300 &&
+      data.updatedAt is timestamp;
+    }
+
+    // Admins Registry
+    match /admins/{adminId} {
+      allow get: if isVerified() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 1. Customer Profiles (PII Isolated to Owner or Admin)
+    match /customer_profiles/{profileId} {
+      allow get: if isVerified() && isValidId(profileId) && (request.auth.uid == profileId || isAdmin());
+      allow list: if isVerified() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(profileId) &&
+        isValidCustomerProfile(incoming()) &&
+        incoming().uid == profileId &&
+        (incoming().uid == request.auth.uid || isAdmin()) &&
+        incoming().createdAt == request.time;
+      allow update: if isVerified() && isValidId(profileId) &&
+        isValidCustomerProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().nationalId == existing().nationalId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            request.auth.uid == profileId &&
+            existing().accountStatus != 'suspended' &&
+            incoming().accountStatus == existing().accountStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(profileId);
+    }
+
+    // 2. Customer Dependents (Children Profiles)
+    match /customer_dependents/{dependentId} {
+      allow get: if isVerified() && isValidId(dependentId) && (
+        existing().guardianUid == request.auth.uid ||
+        existing().linkedAccountUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.guardianUid == request.auth.uid ||
+        resource.data.linkedAccountUid == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isVerified() && isValidId(dependentId) &&
+        isValidDependentProfile(incoming()) &&
+        incoming().id == dependentId &&
+        (incoming().guardianUid == request.auth.uid || isAdmin()) &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/customer_profiles/$(incoming().guardianUid));
+      allow update: if isVerified() && isValidId(dependentId) &&
+        isValidDependentProfile(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().guardianUid == existing().guardianUid &&
+        incoming().nationalId == existing().nationalId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().guardianUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'relationship', 'linkedAccountUid', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(dependentId);
+    }
+
+    // 3. Subscription Requests
+    match /subscription_requests/{requestId} {
+      allow get: if isVerified() && isValidId(requestId) && (
+        existing().requesterUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.requesterUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerified() && isValidId(requestId) &&
+        isValidSubscriptionRequest(incoming()) &&
+        incoming().id == requestId &&
+        incoming().requesterUid == request.auth.uid &&
+        incoming().requestStatus == 'pending_review' &&
+        incoming().paymentStatus == 'unverified' &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/customer_profiles/$(incoming().requesterUid));
+      allow update: if isVerified() && isValidId(requestId) &&
+        isValidSubscriptionRequest(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().requesterUid == existing().requesterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().requesterUid == request.auth.uid &&
+            existing().requestStatus == 'pending_review' &&
+            incoming().requestStatus == 'cancelled' &&
+            incoming().paymentStatus == existing().paymentStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['requestStatus', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // 4. Website CMS Configuration
+    match /website_config/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(configId) &&
+        isValidWebsiteConfig(incoming()) &&
+        incoming().id == configId &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,359 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-primary: #0A0D0B;
+    --bg-dark-green: #18261C;
+    --bg-card: #1B251E;
+    --bg-secondary: #202A23;
+    --border-color: #334238;
+    --primary-green: #39A751;
+    --text-primary: #FFFFFF;
+    --text-secondary: #A6B5AA;
+  }
+
+  html {
+    direction: rtl;
+    background-color: #0A0D0B;
+    color: #FFFFFF;
+    font-family: 'Tajawal', sans-serif;
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: #0A0D0B;
+    color: #FFFFFF;
+    font-family: 'Tajawal', sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* Unified LIFE GYM Identity for all native select & option elements */
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-color: #18261C;
+    color: #FFFFFF;
+    border: 1px solid #334238;
+    border-radius: 0.75rem;
+    padding-left: 2.25rem;
+    padding-right: 0.875rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2339A751' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: left 0.75rem center;
+    background-size: 1rem;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    cursor: pointer;
+  }
+
+  select:hover {
+    background-color: #202A23;
+    border-color: #39A751;
+  }
+
+  select:focus {
+    outline: none;
+    border-color: #39A751;
+    box-shadow: 0 0 0 2px rgba(57, 167, 81, 0.25);
+  }
+
+  select option {
+    background-color: #1B251E;
+    color: #FFFFFF;
+    padding: 0.5rem;
+  }
+
+  /* Remove native browser up/down arrows from all number inputs */
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
+  }
+
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-family: 'IBM Plex Mono', 'Tajawal', monospace;
+}
+
+/* ============================================================================
+   8 KPI Statistical Cards Responsive Grid:
+   - Mobile Portrait & Tablet Portrait: 2 cards per row
+   - Mobile Landscape, Tablet Landscape, and Laptop/Desktop: 4 cards per row (4 top + 4 bottom)
+   ============================================================================ */
+.lifegym-kpi-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (orientation: landscape) {
+  .lifegym-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .lifegym-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) and (orientation: portrait) {
+  .lifegym-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ============================================================================
+   Customer / Gym Memberships / Subscription Requests Cards Grid:
+   - Mobile Portrait: 2 cards per row
+   - Mobile Landscape: 3 cards per row
+   - Tablet Portrait: 3 cards per row
+   - Tablet Landscape: 4 cards per row
+   - Laptop / Desktop (>= 1280px): 5 cards per row
+   ============================================================================ */
+.lifegym-cards-grid {
+  display: grid;
+  gap: 0.875rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Mobile Landscape: 3 cards per row */
+@media (max-width: 767px) and (orientation: landscape) {
+  .lifegym-cards-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Tablet Portrait: 3 cards per row */
+@media (min-width: 768px) and (max-width: 1023px) and (orientation: portrait) {
+  .lifegym-cards-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Tablet Landscape: 4 cards per row */
+@media (min-width: 768px) and (max-width: 1279px) and (orientation: landscape) {
+  .lifegym-cards-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Medium screens (1024px - 1279px): 4 cards per row */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .lifegym-cards-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Laptop & Desktop (>= 1280px): 5 cards per row */
+@media (min-width: 1280px) {
+  .lifegym-cards-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* ============================================================================
+   Subscription Requests Cards Grid (4 cards per row on Laptop/Desktop):
+   ============================================================================ */
+.lifegym-requests-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+
+@media (min-width: 640px) {
+  .lifegym-requests-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .lifegym-requests-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ============================================================================
+   Gym Memberships Tab Cards Grid (.lifegym-gym-memberships-grid):
+   - Mobile Portrait: 1 card per row
+   - Mobile Landscape: 3 cards per row
+   - Tablet Portrait: 2 cards per row
+   - Tablet Landscape: 4 cards per row
+   - Laptop / Desktop: 4 cards per row
+   ============================================================================ */
+.lifegym-gym-memberships-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+
+/* Mobile Landscape: 3 cards per row */
+@media (max-width: 767px) and (orientation: landscape),
+  (max-width: 932px) and (max-height: 500px) and (orientation: landscape) {
+  .lifegym-gym-memberships-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Tablet Portrait: 2 cards per row */
+@media (min-width: 768px) and (max-width: 1023px) and (orientation: portrait) {
+  .lifegym-gym-memberships-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Tablet Landscape & Laptop / Desktop: 4 cards per row */
+@media (min-width: 768px) and (min-height: 501px) and (orientation: landscape),
+  (min-width: 1024px) and (min-height: 501px) {
+  .lifegym-gym-memberships-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Dedicated Horizontal Scroll Container for Tables on Mobile & Tablet */
+.lifegym-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0.35rem;
+}
+
+/* ============================================================================
+   Fixed / Locked Layout Shell (100dvh without outer page scroll):
+   - Mobile Portrait & Tablet Portrait: Top Bar + Dropdown (.lifegym-mobile-topbar)
+   - Mobile Landscape, Tablet Landscape, and Laptop/Desktop: Locked Sidebar (.lifegym-sidebar-desktop)
+     with internal vertical scrolling when needed.
+   - Top Header Bar and Sidebar remain 100% fixed; only .lifegym-main-viewport-scroll scrolls.
+   ============================================================================ */
+.lifegym-layout-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.lifegym-mobile-topbar {
+  display: block;
+  flex-shrink: 0;
+}
+
+.lifegym-sidebar-desktop {
+  display: none;
+}
+
+@media (orientation: landscape), (min-width: 1024px) {
+  .lifegym-layout-shell {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .lifegym-mobile-topbar {
+    display: none !important;
+  }
+
+  .lifegym-sidebar-desktop {
+    display: flex !important;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+  }
+}
+
+/* Sidebar Scroll When Expanded (subtle visible branded scrollbar when needed) */
+.lifegym-sidebar-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-left: 0.35rem;
+  scrollbar-gutter: stable;
+}
+
+/* Sidebar Scroll When Collapsed (hidden scrollbar visual, normal mouse-wheel/touch scrolling) */
+.lifegym-sidebar-scroll-collapsed {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.lifegym-sidebar-scroll-collapsed::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Dedicated Inner Content Scroll Area (keeps outer dashboard, sidebar, and top bar 100% fixed)
+   Note: In RTL, vertical scrollbar appears on the LEFT edge, so padding-left + scrollbar-gutter
+   ensures the scrollbar never touches or overlaps cards. */
+.lifegym-main-viewport-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-left: 0.75rem;
+  padding-right: 0.25rem;
+  scrollbar-gutter: stable;
+}
+
+.lifegym-modal-scroll {
+  padding-left: 0.75rem;
+  padding-right: 0.25rem;
+  scrollbar-gutter: stable;
+}
+
+/* ============================================================================
+   Unified Branded LIFE GYM Scrollbar Across All Pages & Containers
+   - No native OS arrows/buttons (::-webkit-scrollbar-button hidden)
+   - Sleek dark-green capsule track (#141E17 with #334238 border)
+   - Floating emerald pill thumb (#39A751) with inner spacing border
+   ============================================================================ */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+::-webkit-scrollbar-track {
+  background: #141E17;
+  border: 1px solid #334238;
+  border-radius: 9999px;
+  margin-block: 4px;
+  margin-inline: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #43BA5D 0%, #39A751 55%, #2B843F 100%);
+  border-radius: 9999px;
+  border: 2px solid #141E17;
+  min-height: 36px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #52CC6D 0%, #39A751 100%);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+
+

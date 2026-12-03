@@ -1,0 +1,98 @@
+{
+  "entities": {
+    "CustomerProfile": {
+      "title": "CustomerProfile",
+      "description": "Unified customer account profile independent of subscriptions",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "nationalId": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[12][0-9]{9}$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 13, "maxLength": 13, "pattern": "^\\+9665[0-9]{8}$" },
+        "calendarType": { "type": "string", "enum": ["gregorian", "hijri"] },
+        "birthDateOriginal": { "type": "string", "maxLength": 10 },
+        "birthDateGregorian": { "type": "string", "maxLength": 10 },
+        "emailVerified": { "type": "boolean" },
+        "accountStatus": { "type": "string", "enum": ["pending_verification", "pending_setup", "active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "nationalId", "email", "phone", "calendarType", "birthDateOriginal", "birthDateGregorian", "emailVerified", "accountStatus", "createdAt"]
+    },
+    "DependentProfile": {
+      "title": "DependentProfile",
+      "description": "Child or dependent profile linked to a guardian customer profile",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "guardianUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "linkedAccountUid": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "nationalId": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[12][0-9]{9}$" },
+        "relationship": { "type": "string", "maxLength": 40 },
+        "calendarType": { "type": "string", "enum": ["gregorian", "hijri"] },
+        "birthDateOriginal": { "type": "string", "maxLength": 10 },
+        "birthDateGregorian": { "type": "string", "maxLength": 10 },
+        "guardianConsent": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "guardianUid", "fullName", "nationalId", "relationship", "calendarType", "birthDateOriginal", "birthDateGregorian", "guardianConsent", "createdAt"]
+    },
+    "SubscriptionRequest": {
+      "title": "SubscriptionRequest",
+      "description": "Subscription order request for gym or martial arts plans",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestNumber": { "type": "string", "maxLength": 40 },
+        "requesterUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "beneficiaryType": { "type": "string", "enum": ["self", "dependent"] },
+        "beneficiaryId": { "type": "string", "maxLength": 128 },
+        "beneficiaryName": { "type": "string", "maxLength": 120 },
+        "planCategory": { "type": "string", "enum": ["gym", "martial_arts"] },
+        "planId": { "type": "string", "maxLength": 128 },
+        "planName": { "type": "string", "maxLength": 120 },
+        "amountSar": { "type": "number" },
+        "requestStatus": { "type": "string", "enum": ["pending_review", "approved", "rejected", "cancelled"] },
+        "paymentStatus": { "type": "string", "enum": ["unverified", "verified", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "requestNumber", "requesterUid", "beneficiaryType", "beneficiaryId", "beneficiaryName", "planCategory", "planId", "planName", "amountSar", "requestStatus", "paymentStatus", "createdAt"]
+    },
+    "WebsiteConfig": {
+      "title": "WebsiteConfig",
+      "description": "Public website CMS content and settings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "heroTitle": { "type": "string", "maxLength": 200 },
+        "heroSubtitle": { "type": "string", "maxLength": 300 },
+        "aboutTitle": { "type": "string", "maxLength": 200 },
+        "aboutText": { "type": "string", "maxLength": 2000 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "address": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "heroTitle", "heroSubtitle", "aboutTitle", "aboutText", "phone", "whatsapp", "address", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/customer_profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/CustomerProfile" },
+      "description": "Customer profile documents strictly isolated to owner or admin"
+    },
+    "/customer_dependents/{dependentId}": {
+      "schema": { "$ref": "#/entities/DependentProfile" },
+      "description": "Child/dependent documents managed by guardian or admin"
+    },
+    "/subscription_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/SubscriptionRequest" },
+      "description": "Subscription requests submitted by customers and reviewed by staff"
+    },
+    "/website_config/{configId}": {
+      "schema": { "$ref": "#/entities/WebsiteConfig" },
+      "description": "Public CMS website configuration"
+    }
+  }
+}
