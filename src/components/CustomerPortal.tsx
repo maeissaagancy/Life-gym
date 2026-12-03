@@ -1,3 +1,4 @@
+import { GymEntryCard } from './GymEntryCard.tsx';
 import React, { useState } from 'react';
 import { useLifeGym } from '../context/LifeGymContext.tsx';
 import {
@@ -895,6 +896,7 @@ export const CustomerPortal: React.FC = () => {
           </div>
         )}
 
+        {activeTab === 'gym' && <GymEntryCard customerUid={activeCustomer.uid} />}
         {/* TAB 3: GYM SUBSCRIPTIONS (اشتراكات الجيم — القسم 12) */}
         {activeTab === 'gym' && (
           <div className="space-y-5">
