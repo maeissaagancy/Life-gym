@@ -1,3 +1,4 @@
+import { currentSession,beginLogin,signOut } from '../lib/sessionClient.ts';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import {
   createInitialDatabaseState,
@@ -283,26 +284,33 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return data as T;
   };
 
-  const handleCustomerLogin = async (params: { email: string; password: string }) => {
+  const loadMemberSession=async(uid:string)=>{
+    const response=await fetch('/api/member/me',{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok)throw new Error('Member data unavailable');
+    const result=await response.json(),d=result.data;
+    if(!result.ok||d?.profile?.uid!==uid)throw new Error('Invalid member session');
+    const customer=d.profile as CustomerProfile;
+    setState(prev=>({...emptyState(),cmsContent:prev.cmsContent,gymPlans:prev.gymPlans,sportsPlans:prev.sportsPlans,customerProfiles:[customer],customerDependents:d.dependents,gymMemberships:d.gymMemberships,sportsMemberships:d.sportsMemberships,sportsAttendance:d.sportsAttendance,subscriptionRequests:d.subscriptionRequests,notifications:d.notifications}));
+    setActiveCustomerUid(uid);setActiveStaffId('');setIsCustomerAuthenticated(true);
+    return customer;
+  };
+  useEffect(()=>{
+    let cancelled=false;
+    currentSession().then(async actor=>{if(!cancelled&&actor?.kind==='member')await loadMemberSession(actor.uid);}).catch(()=>{if(!cancelled)setIsCustomerAuthenticated(false);});
+    return ()=>{cancelled=true;};
+  },[]);
+  const handleCustomerLogin=async(params:{email:string;password:string})=>{
     setIsLoading(true);
-    try {
-      const res = await postApiWithFallback('/api/auth/login', params, (draft) =>
-        authenticateCustomerLogin(draft, params)
-      );
-      if (!res.ok || !res.customer) {
-        return { ok: false, error: res.error || 'تعذر تسجيل الدخول' };
-      }
-      setActiveCustomerUid(res.customer.uid);
-      setIsCustomerAuthenticated(true);
+    try{
+      const login=await beginLogin(params.email,params.password);
+      if(login.status!=='authenticated'||login.actor.kind!=='member')return {ok:false,error:'يرجى استخدام بوابة الإدارة للحساب الإداري'};
+      const customer=await loadMemberSession(login.actor.uid);
       setAuthModalOpen(false);
-      if (!subscriptionModalPlan) {
-        setViewMode('portal');
-      }
-      pushToast('success', `تم تسجيل الدخول بنجاح — مرحباً بك ${res.customer.fullName}`);
-      return { ok: true, customer: res.customer };
-    } finally {
-      setIsLoading(false);
-    }
+      if(!subscriptionModalPlan)setViewMode('portal');
+      pushToast('success','تم تسجيل الدخول بنجاح');
+      return {ok:true,customer};
+    }catch{return {ok:false,error:'تعذر تسجيل الدخول أو تحميل الحساب'};}
+    finally{setIsLoading(false);}
   };
 
   const handleGoogleLogin = async () => {
@@ -316,11 +324,12 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   };
 
-  const handleLogout = async () => {
-    await signOutFirebaseUser();
-    setIsCustomerAuthenticated(false);
-    setViewMode('public');
-    pushToast('info', 'تم تسجيل الخروج بنجاح');
+  const handleLogout=async()=>{
+    try{await signOut();}
+    catch{pushToast('error','تعذر إلغاء الجلسة على الخادم');return;}
+    setIsCustomerAuthenticated(false);setActiveCustomerUid('');setActiveStaffId('');
+    setState(prev=>({...emptyState(),cmsContent:prev.cmsContent,gymPlans:prev.gymPlans,sportsPlans:prev.sportsPlans}));
+    setViewMode('public');pushToast('info','تم تسجيل الخروج بنجاح');
   };
 
   const handleSelfRegister = async (input: SelfRegisterInput) => {
