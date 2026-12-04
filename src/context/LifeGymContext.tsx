@@ -201,21 +201,8 @@ function sanitizeStaffNamesInState(raw: LifeGymDatabaseState): LifeGymDatabaseSt
 }
 
 export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<LifeGymDatabaseState>(() => {
-    try {
-      const cached = localStorage.getItem(STORAGE_KEY);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed && Array.isArray(parsed.customerProfiles) && parsed.cmsContent) {
-          return sanitizeStaffNamesInState(parsed);
-        }
-      }
-    } catch {
-      // ignore storage error
-    }
-    return sanitizeStaffNamesInState(createInitialDatabaseState());
-  });
-
+  const emptyState=():LifeGymDatabaseState=>({...createInitialDatabaseState(),customerProfiles:[],staffProfiles:[],customerDependents:[],dependentAccountLinks:[],otpChallenges:[],dispatchedEmails:[],gymMemberships:[],sportsMemberships:[],sportsAttendance:[],subscriptionRequests:[],membershipOperations:[],auditLogs:[],notifications:[],contactInquiries:[]});
+  const [state,setState]=useState<LifeGymDatabaseState>(emptyState);
   const [isLoading, setIsLoading] = useState(false);
   const [viewMode, setViewModeState] = useState<AppViewMode>(() => {
     try {
@@ -236,41 +223,9 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, []);
 
-  const [activeCustomerUid, setActiveCustomerUidState] = useState<string>(() => {
-    try {
-      return localStorage.getItem(ACTIVE_CUST_KEY) || 'cust_guardian_1';
-    } catch {
-      return 'cust_guardian_1';
-    }
-  });
-
-  const setActiveCustomerUid = useCallback((uid: string) => {
-    setActiveCustomerUidState(uid);
-    try {
-      localStorage.setItem(ACTIVE_CUST_KEY, uid);
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const [isCustomerAuthenticated, setIsCustomerAuthenticatedState] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(AUTH_STATUS_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
-
-  const setIsCustomerAuthenticated = useCallback((val: boolean) => {
-    setIsCustomerAuthenticatedState(val);
-    try {
-      localStorage.setItem(AUTH_STATUS_KEY, val ? 'true' : 'false');
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const [activeStaffId, setActiveStaffId] = useState<string>('staff_admin_1');
+  const [activeCustomerUid,setActiveCustomerUid]=useState('');
+  const [isCustomerAuthenticated,setIsCustomerAuthenticated]=useState(false);
+  const [activeStaffId,setActiveStaffId]=useState('');
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -297,53 +252,14 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Sync with backend server on mount WITHOUT overwriting newer localStorage modifications
-  useEffect(() => {
-    let mounted = true;
-    const cachedRaw = localStorage.getItem(STORAGE_KEY);
-    if (cachedRaw) {
-      try {
-        const cachedParsed = JSON.parse(cachedRaw);
-        if (cachedParsed && Array.isArray(cachedParsed.customerProfiles) && cachedParsed.cmsContent) {
-          // Ensure backend server has the exact persisted client state
-          fetch('/api/state/restore', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ state: cachedParsed }),
-          }).catch(() => {});
-          return () => {
-            mounted = false;
-          };
-        }
-      } catch {
-        // fallback to fetching /api/state
-      }
-    }
-
-    fetch('/api/state')
-      .then((r) => r.json())
-      .then((data) => {
-        if (mounted && data?.ok && data.state) {
-          setState(sanitizeStaffNamesInState(data.state));
-        }
-      })
-      .catch(() => {
-        // Fallback to local state if offline
-      });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  // Persist to localStorage for instant cross-tab / reload continuity
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // ignore
-    }
-  }, [state]);
-
+  useEffect(()=>{
+    for(const key of [STORAGE_KEY,ACTIVE_CUST_KEY,AUTH_STATUS_KEY])localStorage.removeItem(key);
+    let mounted=true;
+    fetch('/api/public/content',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(r=>{
+      if(mounted&&r?.ok&&r.data)setState(prev=>({...prev,cmsContent:r.data.cmsContent,gymPlans:r.data.gymPlans,sportsPlans:r.data.sportsPlans}));
+    }).catch(()=>{});
+    return ()=>{mounted=false;};
+  },[]);
   // Listen to Firebase Auth state
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
@@ -360,24 +276,11 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
     payload: unknown,
     localMutator: (draft: LifeGymDatabaseState) => T
   ): Promise<T> => {
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (data?.state) {
-        setState(data.state);
-        return data as T;
-      }
-    } catch {
-      // Fallback to local engine execution
-    }
-    const clone: LifeGymDatabaseState = JSON.parse(JSON.stringify(state));
-    const result = localMutator(clone);
-    setState(clone);
-    return result;
+    void localMutator;
+    const res=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(!res.ok)throw new Error('تعذر تنفيذ العملية على الخادم');
+    const data=await res.json();
+    return data as T;
   };
 
   const handleCustomerLogin = async (params: { email: string; password: string }) => {
