@@ -7,7 +7,7 @@ import { publicDataApi } from './publicDataApi.ts';
 import express from 'express';
 import path from 'node:path';
 import { database } from './mysql.ts';
-import { login, logout, sessionIdentity, sameOrigin } from './mysqlAuth.ts';
+import { completeStaffMfa, login, logout, sessionIdentity, sameOrigin } from './mysqlAuth.ts';
 import { mysqlEntryApi } from './mysqlEntryApi.ts';
 const app=express();
 app.disable('x-powered-by');
@@ -23,8 +23,12 @@ app.post('/api/session/login',express.json({limit:'8kb'}),async(req,res)=>{
  const item=limits.get(key)||{count:0,until:now+60000};
  if(item.count>=10||limits.size>=10000&&!limits.has(key))return res.status(429).json({ok:false});
  item.count++;limits.set(key,item);
- try{const actor=await login(req.body?.email,req.body?.password,res);return res.status(actor?200:401).json({ok:!!actor,actor});}
+ try{const actor=await login(req.body?.email,req.body?.password,res);if(actor&&'mfaRequired' in actor)return res.status(202).json({ok:true,...actor});return res.status(actor?200:401).json({ok:!!actor,actor});}
  catch{return res.status(503).json({ok:false});}
+});
+app.post('/api/session/mfa',express.json({limit:'2kb'}),async(req,res)=>{
+ if(!sameOrigin(req))return res.status(403).json({ok:false});
+ try{const actor=await completeStaffMfa(req.body?.challengeId,req.body?.code,res);return res.status(actor?200:401).json({ok:!!actor,actor});}catch{return res.status(503).json({ok:false});}
 });
 app.get('/api/session/me',async(req,res)=>{try{const actor=await sessionIdentity(req);res.status(actor?200:401).json({ok:!!actor,actor});}catch{res.status(503).json({ok:false});}});
 app.post('/api/session/logout',async(req,res)=>{if(!sameOrigin(req))return res.status(403).json({ok:false});try{await logout(req,res);return res.json({ok:true});}catch{return res.status(503).json({ok:false});}});
