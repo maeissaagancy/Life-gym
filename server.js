@@ -1,2 +1,4 @@
-import 'tsx/esm';
-await import('./src/server/production.ts');
+import('tsx/esm').then(() => import('./src/server/production.ts')).catch((error) => {
+  console.error('LIFE GYM startup failed:', error);
+  process.exitCode = 1;
+});
