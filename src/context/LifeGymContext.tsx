@@ -268,10 +268,24 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
     localMutator: (draft: LifeGymDatabaseState) => T
   ): Promise<T> => {
     void localMutator;
-    const res=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    if(!res.ok)throw new Error('تعذر تنفيذ العملية على الخادم');
-    const data=await res.json();
-    return data as T;
+    try {
+      const body=payload && typeof payload==='object' ? {...payload} as Record<string,unknown> : {};
+      delete body.staffId;
+      if(endpoint==='/api/attendance/checkin')body.idempotencyKey=crypto.randomUUID();
+      const res=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const data=await res.json();
+      if(res.status===401||res.status===403){
+        const actor=await currentSession();
+        if(!actor){setIsCustomerAuthenticated(false);setStaffSessionVerified(false);setActiveCustomerUid('');setActiveStaffId('');setState(prev=>({...emptyState(),cmsContent:prev.cmsContent,gymPlans:prev.gymPlans,sportsPlans:prev.sportsPlans}));}
+      }
+      if(!res.ok||data.ok!==true)return {ok:false,error:typeof data.error==='string'?data.error:'تعذر تنفيذ العملية'} as T;
+      try{
+        const actor=await currentSession();
+        if(actor?.kind==='staff')await loadStaffSession(actor.uid);
+        else if(actor?.kind==='member')await loadMemberSession(actor.uid);
+      }catch{pushToast('info','تم حفظ العملية، تعذر تحديث البيانات. أعد تحميل الصفحة.');}
+      return data as T;
+    }catch{return {ok:false,error:'تعذر الاتصال بالخادم؛ تحقق من حالة العملية قبل إعادة المحاولة'} as T;}
   };
 
   const loadStaffSession=async(uid:string)=>{
@@ -598,7 +612,7 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
     gymPlans?: GymPlan[];
     sportsPlans?: SportsPlan[];
   }) => {
-    await postApiWithFallback('/api/cms/update', payload, (draft) => {
+    const result=await postApiWithFallback('/api/cms/update', payload, (draft) => {
       if (payload.cmsContent) {
         draft.cmsContent = {
           ...draft.cmsContent,
@@ -614,6 +628,7 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       return { ok: true };
     });
+    if(!result.ok){pushToast('error','تعذر حفظ التعديلات');return;}
     pushToast('success', 'تم حفظ التعديلات وتحديث الموقع العام مباشرة');
   };
 
@@ -623,7 +638,7 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
     subject: string;
     message: string;
   }) => {
-    await postApiWithFallback('/api/contact/submit', payload, (draft) => {
+    const result=await postApiWithFallback('/api/contact/submit', payload, (draft) => {
       draft.contactInquiries.unshift({
         id: `inq_${Date.now()}`,
         ...payload,
@@ -632,6 +647,7 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
       });
       return { ok: true };
     });
+    if(!result.ok){pushToast('error','تعذر إرسال الاستفسار');return false;}
     pushToast('success', 'تم إرسال استفسارك إلى فريق لايف جيم بنجاح');
     return true;
   };
