@@ -1,3 +1,4 @@
+import { passwordResetApi } from './passwordResetApi.ts';
 import { staffSecurityApi } from './staffSecurityApi.ts';
 import { staffReadApi } from './staffReadApi.ts';
 import { memberReadApi } from './memberReadApi.ts';
@@ -39,6 +40,7 @@ app.get('/api/staff/dashboard',staffReadApi);
 app.use('/api',domainApi);
 app.use('/api',contentAdminApi);
 app.use('/api',staffSecurityApi);
+app.use('/api',passwordResetApi);
 // Never expose the legacy unauthenticated state or restore endpoints.
 app.use('/api',(_req,res)=>res.status(404).json({ok:false,error:'Endpoint unavailable'}));
 const dist=path.resolve(process.cwd(),'dist');
