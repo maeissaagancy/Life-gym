@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react';
-import { auth } from '../lib/firebase.ts';
-import { onAuthStateChanged } from 'firebase/auth';
 type RecordRow = {id:string;uid:string;membershipId:string;staffUid:string;enteredAt:number};
 export function GymEntryRecords({staffUid}:{staffUid?:string}) {
   const [rows,setRows]=useState<RecordRow[]>([]);
@@ -9,22 +7,22 @@ export function GymEntryRecords({staffUid}:{staffUid?:string}) {
   useEffect(()=>{
     let alive=true;
     let seq=0;
-    const unsub=onAuthStateChanged(auth,user=>{
+    const load=()=>{
       const n=++seq;
       setRows([]);
-      if (!user || user.uid!==staffUid) {setStatus('يلزم تسجيل الدخول بحساب موظف موثق');return;}
+      if (!staffUid) {setStatus('يلزم تسجيل الدخول بحساب موظف موثق');return;}
       setStatus('جارٍ تحميل السجل...');
       void (async()=>{
         try {
-          const token=await user.getIdToken();
-          const res=await fetch('/api/gym-entry/records',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+          const res=await fetch('/api/gym-entry/records',{credentials:'same-origin',cache:'no-store'});
           const data=await res.json();
           if(!res.ok || !Array.isArray(data.records)) throw new Error();
           if(alive && n===seq){setRows(data.records);setStatus(data.records.length?'':'لا توجد عمليات دخول مسجلة');}
         }catch{if(alive && n===seq)setStatus('تعذر تحميل سجل الدخول');}
       })();
-    });
-    return ()=>{alive=false;unsub();};
+    };
+    load();
+    return ()=>{alive=false;};
   },[staffUid,revision]);
   return <section className="rounded-2xl bg-[#1B251E] border border-[#334238] p-4 space-y-3">
     <div className="flex items-center justify-between gap-2"><h2 className="font-black">سجل دخول الجيم — آخر 100 عملية</h2><button type="button" onClick={()=>setRevision(v=>v+1)} className="text-[#39A751] font-bold">تحديث</button></div>
