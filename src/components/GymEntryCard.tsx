@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { auth } from '../lib/firebase.ts';
-import { onAuthStateChanged } from 'firebase/auth';
 
 export function GymEntryCard({ customerUid }: { customerUid: string }) {
   const [code, setCode] = useState('');
@@ -17,12 +15,10 @@ export function GymEntryCard({ customerUid }: { customerUid: string }) {
     const refresh = async () => {
       clear();
       const current = generation;
-      const user = auth.currentUser;
-      if (!user || user.uid !== customerUid) { setError('يلزم تسجيل الدخول بحساب موثق مطابق للعضوية.'); return; }
+      if (!customerUid) { setError('يلزم تسجيل الدخول بحساب موثق مطابق للعضوية.'); return; }
       controller = new AbortController();
       try {
-        const token = await user.getIdToken();
-        const res = await fetch('/api/gym-entry/issue', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: controller.signal });
+        const res = await fetch('/api/gym-entry/issue', { method: 'POST', credentials:'same-origin', cache: 'no-store', signal: controller.signal });
         if (!res.ok) throw new Error();
         const data = await res.json();
         if (!/^LG1\.[A-Za-z0-9_-]{43}$/.test(data.code) || !Number.isFinite(data.expiresAt) || data.expiresAt <= Date.now()) throw new Error();
@@ -35,9 +31,9 @@ export function GymEntryCard({ customerUid }: { customerUid: string }) {
         timer = setTimeout(refresh, 10000);
       }
     };
-    const unsub = onAuthStateChanged(auth, () => { void refresh(); });
+    void refresh();
     const tick = setInterval(() => setNow(Date.now()), 500);
-    return () => { stopped = true; generation++; clearTimeout(timer); clearInterval(tick); controller?.abort(); unsub(); };
+    return () => { stopped = true; generation++; clearTimeout(timer); clearInterval(tick); controller?.abort(); };
   }, [customerUid]);
   const valid = code && expiresAt > now;
   return <section dir="rtl" className="rounded-2xl border border-[#334238] bg-[#18261C] p-5 text-center space-y-4">
