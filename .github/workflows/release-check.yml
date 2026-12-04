@@ -1,0 +1,21 @@
+name: LIFE GYM release check
+on:
+  push:
+    branches: [feature/hostinger-migration]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lifegym-release-check
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: bun run lint
+      - run: bun test src/lib/domainEngine.test.ts src/server/gymEntry.test.ts src/server/accessPolicy.test.ts
+      - run: bun run build
