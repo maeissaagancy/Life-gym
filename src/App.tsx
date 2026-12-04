@@ -1,9 +1,10 @@
+import { beginLogin,verifyStaffMfa } from './lib/sessionClient.ts';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect,useState } from 'react';
 import { LifeGymProvider, useLifeGym } from './context/LifeGymContext.tsx';
 import { PublicWebsite } from './components/PublicWebsite.tsx';
 import { CustomerPortal } from './components/CustomerPortal.tsx';
@@ -11,8 +12,29 @@ import { AdminDashboard } from './components/AdminDashboard.tsx';
 import { AuthAndSubscriptionModals } from './components/AuthAndSubscriptionModals.tsx';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
+const StaffLogin:React.FC=()=>{
+ const {loadStaffSession,setViewMode}=useLifeGym();
+ const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[challenge,setChallenge]=useState(''),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const submit=async(e:React.FormEvent)=>{
+ e.preventDefault();if(busy)return;setBusy(true);setError('');
+ try{
+ if(challenge){const actor=await verifyStaffMfa(challenge,code);await loadStaffSession(actor.uid);}
+ else{const result=await beginLogin(email,password);setPassword('');if(result.status!=='mfa')throw new Error('Staff MFA required');setChallenge(result.challengeId);}
+ }catch{setError('تعذر تسجيل الدخول أو التحقق. حاول مرة أخرى.');}
+ finally{setBusy(false);}
+ };
+ const inputClass='w-full rounded-xl bg-[#0A0D0B] border border-[#334238] p-3 text-white';
+ return <div className="min-h-screen flex items-center justify-center p-4"><form onSubmit={submit} className="w-full max-w-md rounded-3xl bg-[#1B251E] border border-[#334238] p-6 space-y-4">
+ <h1 className="text-xl font-black">دخول إدارة LIFE GYM</h1>
+ {challenge?<><label htmlFor="staff-code">رمز التحقق المرسل إلى بريدك</label><input id="staff-code" className={inputClass} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={e=>setCode(e.target.value)}/></>:<><label htmlFor="staff-email">البريد الإلكتروني</label><input id="staff-email" className={inputClass} type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/><label htmlFor="staff-password">كلمة المرور</label><input id="staff-password" className={inputClass} type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></>}
+ {error&&<p role="alert" className="text-red-300 text-sm">{error}</p>}
+ <button disabled={busy} className="w-full rounded-xl bg-[#39A751] text-[#0A0D0B] font-bold p-3">{busy?'جاري التحقق':challenge?'تأكيد الرمز':'تسجيل الدخول'}</button>
+ <button type="button" className="text-sm text-[#A6B5AA]" onClick={()=>challenge?(setChallenge(''),setCode('')):setViewMode('public')}>عودة</button>
+ </form></div>;
+};
+
 const MainRouter: React.FC = () => {
-  const { viewMode, setViewMode, isCustomerAuthenticated, toasts, dismissToast } = useLifeGym();
+  const { viewMode, setViewMode, isCustomerAuthenticated, staffSessionVerified, toasts, dismissToast } = useLifeGym();
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('member-app') === '1') setViewMode('portal');
   }, [setViewMode]);
@@ -79,7 +101,7 @@ const MainRouter: React.FC = () => {
         <PublicWebsite />
       )}
       {viewMode === 'portal' && isCustomerAuthenticated && <CustomerPortal />}
-      {viewMode === 'admin' && <AdminDashboard />}
+      {viewMode === 'admin' && (staffSessionVerified ? <AdminDashboard /> : <StaffLogin />)}
 
       <AuthAndSubscriptionModals />
     </div>
