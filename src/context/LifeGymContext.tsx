@@ -26,8 +26,6 @@ import {
   type GymPlan,
   type SportsPlan,
 } from '../lib/domainEngine.ts';
-import { auth, signInWithGooglePopup, signOutFirebaseUser, syncCustomerProfileToFirestore } from '../lib/firebase.ts';
-import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 
 export type AppViewMode = 'public' | 'portal' | 'admin';
 
@@ -53,7 +51,6 @@ interface LifeGymContextValue {
   activeStaffId: string;
   setActiveStaffId: (id: string) => void;
   activeStaff: StaffProfile | undefined;
-  firebaseUser: FirebaseUser | null;
   toasts: ToastMessage[];
   pushToast: (type: ToastMessage['type'], title: string, description?: string) => void;
   dismissToast: (id: string) => void;
@@ -81,7 +78,6 @@ interface LifeGymContextValue {
     email: string;
     password: string;
   }) => Promise<{ ok: boolean; error?: string; customer?: CustomerProfile }>;
-  handleGoogleLogin: () => Promise<void>;
   handleLogout: () => Promise<void>;
   handleSelfRegister: (input: SelfRegisterInput) => Promise<{ ok: boolean; error?: string; otpCode?: string }>;
   handleVerifyOtp: (params: {
@@ -230,7 +226,6 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [isCustomerAuthenticated,setIsCustomerAuthenticated]=useState(false);
   const [activeStaffId,setActiveStaffId]=useState('');
   const [staffSessionVerified,setStaffSessionVerified]=useState(false);
-  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -264,14 +259,6 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }).catch(()=>{});
     return ()=>{mounted=false;};
   },[]);
-  // Listen to Firebase Auth state
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-    });
-    return () => unsub();
-  }, []);
-
   const activeCustomer = state.customerProfiles.find((c) => c.uid === activeCustomerUid);
   const activeStaff = state.staffProfiles.find((s) => s.id === activeStaffId);
 
@@ -326,17 +313,6 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
     finally{setIsLoading(false);}
   };
 
-  const handleGoogleLogin = async () => {
-    try {
-      const cred = await signInWithGooglePopup();
-      if (cred.user) {
-        pushToast('success', 'تم تسجيل الدخول عبر Google بنجاح', cred.user.email || '');
-      }
-    } catch (error: any) {
-      pushToast('error', 'تعذر تسجيل الدخول عبر Google', error?.message);
-    }
-  };
-
   const handleLogout=async()=>{
     try{await signOut();}
     catch{pushToast('error','تعذر إلغاء الجلسة على الخادم');return;}
@@ -383,7 +359,6 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
         return { ok: false, error: res.error };
       }
       if (res.customer) {
-        await syncCustomerProfileToFirestore(res.customer).catch(() => {});
       }
       setPendingOtpEmail(null);
       pushToast('success', 'تم تفعيل الحساب بنجاح الرجاء تسجيل الدخول للمتابعة');
@@ -678,7 +653,6 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
         activeStaffId,
         setActiveStaffId,
         activeStaff,
-        firebaseUser,
         toasts,
         pushToast,
         dismissToast,
@@ -689,7 +663,6 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
         subscriptionModalPlan,
         setSubscriptionModalPlan,
         handleCustomerLogin,
-        handleGoogleLogin,
         handleLogout,
         handleSelfRegister,
         handleVerifyOtp,
