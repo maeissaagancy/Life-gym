@@ -1,3 +1,4 @@
+import { contentAdminApi } from './contentAdminApi.ts';
 import { domainApi } from './domainApi.ts';
 import { publicDataApi } from './publicDataApi.ts';
 import express from 'express';
@@ -27,6 +28,7 @@ app.post('/api/session/logout',async(req,res)=>{if(!sameOrigin(req))return res.s
 app.use((req,res,next)=>{void mysqlEntryApi(req,res,next).catch(()=>{if(!res.headersSent)res.status(503).json({ok:false});});});
 app.get('/api/public/content',publicDataApi);
 app.use('/api',domainApi);
+app.use('/api',contentAdminApi);
 // Never expose the legacy unauthenticated state or restore endpoints.
 app.use('/api',(_req,res)=>res.status(404).json({ok:false,error:'Endpoint unavailable'}));
 const dist=path.resolve(process.cwd(),'dist');
