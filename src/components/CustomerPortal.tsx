@@ -1501,7 +1501,7 @@ export const CustomerPortal: React.FC = () => {
           <div className="p-6 rounded-3xl bg-[#1B251E] border border-[#334238] space-y-4">
             <h2 className="text-lg font-black text-white">إعدادات الحساب والخصوصية</h2>
             <p className="text-xs text-[#A6B5AA]">
-              يتم تشفير وحماية بيانات الهوية الوطنية وتواريخ الميلاد وبيانات الأطفال وفق ضوابط الخصوصية وصلاحيات الوصول (RBAC & Firestore Security Rules).
+              يخضع الوصول إلى بيانات الهوية الوطنية وتواريخ الميلاد وبيانات الأطفال للتحقق من الهوية والصلاحيات على الخادم.
             </p>
           </div>
         )}
