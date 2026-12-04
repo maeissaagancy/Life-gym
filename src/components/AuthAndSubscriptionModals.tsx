@@ -11,7 +11,7 @@ import {
   checkMartialArtsAgeEligibility,
   calculateExactAgeYears,
 } from '../lib/validators.ts';
-import { isCustomerRecordComplete } from '../lib/domainEngine.ts';
+import { registerMember,resendRegistration,verifyRegistration,requestMemberSetup,completeMemberSetup } from '../lib/sessionClient.ts';
 import {
   X,
   Eye,
@@ -24,7 +24,6 @@ import {
   KeyRound,
   CheckCircle2,
   AlertTriangle,
-  Copy,
   RefreshCw,
   CreditCard,
   Users,
@@ -48,9 +47,6 @@ export const AuthAndSubscriptionModals: React.FC = () => {
     isCustomerAuthenticated,
     setViewMode,
     handleCustomerLogin,
-    handleSelfRegister,
-    handleVerifyOtp,
-    handleResendOtp,
     handleSubmitSubscriptionRequest,
     pushToast,
   } = useLifeGym();
@@ -94,25 +90,8 @@ export const AuthAndSubscriptionModals: React.FC = () => {
   } | null>(null);
 
   const effectiveOtpEmail = (pendingOtpEmail || otpEmailInput).trim();
-  const targetOtpCustomer = effectiveOtpEmail
-    ? state.customerProfiles.find(
-        (c) => c.email.toLowerCase() === effectiveOtpEmail.toLowerCase()
-      )
-    : undefined;
-  const isTargetOtpCustomerValidInAdmin =
-    Boolean(targetOtpCustomer) && isCustomerRecordComplete(targetOtpCustomer);
-
-  const latestEmailForOtp = isTargetOtpCustomerValidInAdmin
-    ? state.dispatchedEmails.find(
-        (m) => m.toEmail.toLowerCase() === effectiveOtpEmail.toLowerCase()
-      )
-    : undefined;
-
-  const needsPasswordSetup =
-    isTargetOtpCustomerValidInAdmin &&
-    (targetOtpCustomer?.accountStatus === 'pending_setup' ||
-      !targetOtpCustomer?.passwordHash ||
-      authTab === 'staff_setup');
+  const [challengeId,setChallengeId]=useState('');
+  const needsPasswordSetup=authTab==='staff_setup';
 
   const onSubmitLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -133,20 +112,9 @@ export const AuthAndSubscriptionModals: React.FC = () => {
     e.preventDefault();
     setFormError(null);
     setActivationSuccessMsg(null);
-    const res = await handleSelfRegister({
-      fullName,
-      nationalId,
-      email,
-      phoneLocalOrE164: phoneLocal,
-      calendarType,
-      birthDateOriginal,
-      password,
-      confirmPassword,
-    });
-    if (!res.ok) {
-      setFormError(res.error || 'تعذر إنشاء الحساب');
-      return;
-    }
+    try {setChallengeId(await registerMember({fullName,nationalId,email,phoneLocalOrE164:phoneLocal,calendarType,birthDateOriginal,password,confirmPassword}));}
+    catch {setFormError('تعذر إنشاء الحساب. تحقق من البيانات أو اطلب رمز تفعيل جديد.');return;}
+    setPassword('');setConfirmPassword('');setPendingOtpEmail(null);
     setOtpEmailInput(email.trim().toLowerCase());
     setAuthTab('otp');
   };
@@ -155,31 +123,20 @@ export const AuthAndSubscriptionModals: React.FC = () => {
     e.preventDefault();
     setFormError(null);
     const targetMail = (pendingOtpEmail || otpEmailInput).trim().toLowerCase();
-    const matchedCustomer = state.customerProfiles.find(
-      (c) => c.email.toLowerCase() === targetMail
-    );
-
-    if (!matchedCustomer || !isCustomerRecordComplete(matchedCustomer)) {
-      setFormError('لا يوجد بيانات للتفعيل الرجاء انشاء حساب لتتمكن من تسجيل الدخول');
-      return;
-    }
-
-    const res = await handleVerifyOtp({
-      email: targetMail,
-      otpCode: otpCodeInput,
-      newPasswordForSetup: needsPasswordSetup ? setupNewPassword : undefined,
-      confirmPasswordForSetup: needsPasswordSetup ? setupConfirmPassword : undefined,
-    });
-    if (!res.ok) {
-      setFormError(res.error || 'رمز التحقق غير صحيح');
-    } else {
+    try {
+      if(!challengeId)throw new Error('Missing challenge');
+      if(needsPasswordSetup){
+        if(setupNewPassword!==setupConfirmPassword)throw new Error('Password mismatch');
+        await completeMemberSetup(challengeId,otpCodeInput,setupNewPassword);
+      }else await verifyRegistration(challengeId,otpCodeInput);
+      setChallengeId('');
       setOtpCodeInput('');
       setSetupNewPassword('');
       setSetupConfirmPassword('');
       setLoginEmail(targetMail);
       setActivationSuccessMsg('تم تفعيل الحساب بنجاح الرجاء تسجيل الدخول للمتابعة');
       setAuthTab('login');
-    }
+    }catch{setFormError('تعذر التحقق. تأكد من الرمز وكلمة المرور أو اطلب رمزاً جديداً.');}
   };
 
   // Render Subscription Request Modal if open and customer is logged in
@@ -1031,40 +988,6 @@ export const AuthAndSubscriptionModals: React.FC = () => {
         {authTab === 'otp' && (
           <form onSubmit={onSubmitOtp} className="mt-5 space-y-4">
             {/* Dispatched Email Preview Box for Testing OTP Without Bypassing Security */}
-            {latestEmailForOtp && (
-              <div className="p-4 rounded-2xl bg-[#18261C] border border-[#39A751]/50 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#39A751] flex items-center gap-1.5">
-                    <Mail className="w-4 h-4" />
-                    <span>رمز التحقق المرسل للبريد الإلكتروني المسجل</span>
-                  </span>
-                  <span className="text-[11px] text-[#A6B5AA] tabular-nums">
-                    إلى: {latestEmailForOtp.toEmail}
-                  </span>
-                </div>
-                <p className="text-xs text-white leading-relaxed">{latestEmailForOtp.bodyText}</p>
-                {latestEmailForOtp.otpCodePreviewForSandbox && (
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-xs text-[#A6B5AA]">
-                      رمز التحقق المولد عشوائيًا (صالح 5 دقائق · 5 محاولات):
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtpEmailInput(latestEmailForOtp.toEmail);
-                        setOtpCodeInput(latestEmailForOtp.otpCodePreviewForSandbox!);
-                        pushToast('info', 'تم نسخ رمز OTP إلى حقل التحقق');
-                      }}
-                      className="px-3 py-1 rounded-lg bg-[#39A751] text-[#0A0D0B] font-black text-xs tabular-nums flex items-center gap-1.5"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>استخدام الرمز: {latestEmailForOtp.otpCodePreviewForSandbox}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
             <div>
               <label htmlFor="otp-email-field" className="block text-xs font-bold text-[#A6B5AA] mb-1.5">
                 البريد الإلكتروني المراد تأكيده وتفعيله <span className="text-[#39A751]">*</span>
@@ -1078,6 +1001,7 @@ export const AuthAndSubscriptionModals: React.FC = () => {
                 onChange={(e) => {
                   setPendingOtpEmail(null);
                   setOtpEmailInput(e.target.value);
+                  setChallengeId('');
                   setFormError(null);
                 }}
                 placeholder="member@example.sa"
@@ -1158,12 +1082,8 @@ export const AuthAndSubscriptionModals: React.FC = () => {
                     setFormError('يرجى إدخال البريد الإلكتروني أولاً');
                     return;
                   }
-                  const res = await handleResendOtp(targetMail);
-                  if (!res.ok) {
-                    setFormError(
-                      res.error || 'لا يوجد بيانات للتفعيل الرجاء انشاء حساب لتتمكن من تسجيل الدخول'
-                    );
-                  }
+                  try{setChallengeId(await (needsPasswordSetup?requestMemberSetup(targetMail):resendRegistration(targetMail)));pushToast('info','إذا كان الحساب مؤهلاً سيصلك رمز التحقق بالبريد');}
+                  catch{setFormError('تعذر طلب الرمز. حاول لاحقاً.');}
                 }}
                 className="px-4 py-2.5 rounded-xl bg-[#202A23] hover:bg-[#334238] text-xs font-bold text-white flex items-center gap-1.5"
               >
