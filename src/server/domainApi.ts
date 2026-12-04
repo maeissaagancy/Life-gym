@@ -1,9 +1,10 @@
+import { toggleArchiveCustomerProfile, assignCustomerPendingSubscriptionByStaff, performMembershipLifecycleOperation, type PermissionCode, type MembershipOperationLog } from '../lib/domainEngine.ts';
 import { Router, json } from 'express';
 import { sessionIdentity, sameOrigin } from './mysqlAuth.ts';
 import { mutateDomainState } from './mysqlState.ts';
 import { addDependentChild, submitSubscriptionRequest, recordSportsSessionAttendance, reverseSportsSessionAttendance, reviewAndActivateSubscriptionRequest, hasStaffPermission } from '../lib/domainEngine.ts';
 export const domainApi=Router();
-domainApi.post(['/dependents/add','/requests/submit','/attendance/checkin','/attendance/reverse','/requests/review'],json({limit:'16kb'}),async(req,res)=>{
+domainApi.post(['/dependents/add','/requests/submit','/attendance/checkin','/attendance/reverse','/requests/review','/staff/archive-customer','/staff/assign-subscription','/memberships/operation'],json({limit:'16kb'}),async(req,res)=>{
  if(!sameOrigin(req))return res.status(403).json({ok:false,error:'Origin rejected'});
  try{
  const actor=await sessionIdentity(req);
@@ -29,6 +30,31 @@ domainApi.post(['/dependents/add','/requests/submit','/attendance/checkin','/att
  }
  const staff=state.staffProfiles.find(s=>s.uid===actor.uid&&s.active);
  if(!staff)return deny();
+ if(req.path==='/staff/archive-customer'){
+ if(!hasStaffPermission(staff.roleCode,'manage_customers')||typeof b.customerUid!=='string'||typeof b.archive!=='boolean')return deny();
+ const result=toggleArchiveCustomerProfile(state,{staffId:staff.id,customerUid:b.customerUid,archive:b.archive});
+ return {ok:result.ok,error:result.error};
+ }
+ if(req.path==='/staff/assign-subscription'){
+ if(!hasStaffPermission(staff.roleCode,'manage_customers')||typeof b.customerUid!=='string'||typeof b.planId!=='string'||!['gym','martial_arts'].includes(b.planCategory)||!['self','dependent'].includes(b.beneficiaryType??'self'))return deny();
+ if(b.beneficiaryType==='dependent'&&typeof b.dependentId!=='string')return deny();
+ const customer=state.customerProfiles.find(c=>c.uid===b.customerUid&&!c.isArchived);
+ if(!customer)return deny();
+ const plans=b.planCategory==='gym'?state.gymPlans:state.sportsPlans;
+ if(!plans.some(p=>p.id===b.planId))return deny();
+ const beneficiaryId=b.beneficiaryType==='dependent'?b.dependentId:b.customerUid;
+ if(state.subscriptionRequests.some(r=>r.requesterUid===b.customerUid&&r.beneficiaryId===beneficiaryId&&r.planCategory===b.planCategory&&r.planId===b.planId&&r.requestStatus==='pending_review'))return {ok:false,error:'يوجد طلب اشتراك معلق بالفعل'};
+ return assignCustomerPendingSubscriptionByStaff(state,{staffId:staff.id,customerUid:b.customerUid,beneficiaryType:b.beneficiaryType,dependentId:b.dependentId,planCategory:b.planCategory,planId:b.planId,selectedSportProgramId:typeof b.selectedSportProgramId==='string'?b.selectedSportProgramId:undefined});
+ }
+ if(req.path==='/memberships/operation'){
+ const permissions:Record<MembershipOperationLog['operationType'],PermissionCode>={pause:'pause_memberships',resume:'pause_memberships',freeze:'freeze_memberships',unfreeze:'freeze_memberships',extend:'renew_memberships',bonus_days:'renew_memberships',renew:'renew_memberships'};
+ if(typeof b.operationType!=='string'||!Object.hasOwn(permissions,b.operationType))return deny();
+ const op=b.operationType as MembershipOperationLog['operationType'];
+ if(!hasStaffPermission(staff.roleCode,permissions[op])||!['gym','martial_arts'].includes(b.membershipCategory)||typeof b.membershipId!=='string'||typeof b.reason!=='string'||!Number.isInteger(b.days)||b.days<0||b.days>3650)return deny();
+ if(b.months!==undefined&&(!Number.isInteger(b.months)||b.months<1||b.months>120))return deny();
+ if(['pause','extend','bonus_days','freeze'].includes(op)&&b.days===0)return deny();
+ return performMembershipLifecycleOperation(state,{staffId:staff.id,membershipCategory:b.membershipCategory,membershipId:b.membershipId,operationType:op,days:b.days,months:b.months,selectedPlanId:typeof b.selectedPlanId==='string'?b.selectedPlanId:undefined,reason:b.reason.slice(0,1000)});
+ }
  if(req.path==='/attendance/checkin'&&hasStaffPermission(staff.roleCode,'record_attendance')){
  if(typeof b.membershipId!=='string'||typeof b.expectedBeneficiaryId!=='string'||b.identityVerifiedByStaff!==true||typeof b.idempotencyKey!=='string'||!b.idempotencyKey||b.idempotencyKey.length>150)return deny();
  return recordSportsSessionAttendance(state,{staffId:staff.id,membershipId:b.membershipId,expectedBeneficiaryId:b.expectedBeneficiaryId,identityVerifiedByStaff:true,idempotencyKey:b.idempotencyKey});
