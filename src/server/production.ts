@@ -1,3 +1,4 @@
+import { memberReadApi } from './memberReadApi.ts';
 import { contentAdminApi } from './contentAdminApi.ts';
 import { domainApi } from './domainApi.ts';
 import { publicDataApi } from './publicDataApi.ts';
@@ -27,6 +28,7 @@ app.get('/api/session/me',async(req,res)=>{try{const actor=await sessionIdentity
 app.post('/api/session/logout',async(req,res)=>{if(!sameOrigin(req))return res.status(403).json({ok:false});try{await logout(req,res);return res.json({ok:true});}catch{return res.status(503).json({ok:false});}});
 app.use((req,res,next)=>{void mysqlEntryApi(req,res,next).catch(()=>{if(!res.headersSent)res.status(503).json({ok:false});});});
 app.get('/api/public/content',publicDataApi);
+app.get('/api/member/me',memberReadApi);
 app.use('/api',domainApi);
 app.use('/api',contentAdminApi);
 // Never expose the legacy unauthenticated state or restore endpoints.
