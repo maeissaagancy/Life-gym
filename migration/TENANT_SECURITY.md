@@ -1,0 +1,12 @@
+# LIFE GYM tenant security specification
+Status: mandatory design and release gate; not yet verified.
+## Isolation
+Use a separate MySQL database, database principal and application deployment per tenant. A shared codebase is permitted; shared runtime database credentials are not. MySQL has no native PostgreSQL RLS equivalent. Do not claim row-level security from application WHERE clauses. No global runtime principal or cross-schema grants. Separate storage roots, backup archives, session cookies and secrets. Host/domain routing is deployment configuration, never a tenant ID accepted from request input. The current migration_state JSON repository is transitional and must never hold multiple tenants.
+## Identity and authorization
+Each tenant owns its identities, staff roles, sessions and memberships. A tenant membership binds identity to role and active status; gym subscription membership is a different concept. Derive actor from server session, never from request body. Deny by default. Recheck role and active status inside mutation transaction. No global customer state or browser fallback. Use composite tenant/resource identifiers and indexes when normalizing data; database boundary remains authoritative.
+## Deployment
+Provision tenant databases and restricted users out of band. Each runtime receives only its own credentials. No CREATE USER, GRANT, FILE, global privileges or access to other tenant schemas. Use HTTPS and host-only secure cookies. Do not enable legacy unauthenticated API or Firebase fallback. Never publish secrets or customer exports to GitHub.
+## Required adversarial tests
+Create synthetic tenants A and B with colliding resource IDs. Using A runtime credentials, SELECT/INSERT/UPDATE/DELETE against B schema must fail at database permission layer. Repeat B against A. Attempt cross-tenant session reuse, forged actor IDs, Host manipulation, QR redemption and file access. Verify expired/revoked sessions, disabled staff, role escalation, duplicate requests, QR replay and concurrent mutations. Test backup restore into isolated environment and compare counts and relationships. No production rollout until all gates pass.
+## Migration
+Preserve current UI and domain behavior. Import verified source snapshots only. No automatic merging of duplicate identities; quarantine conflicts. Keep current live site untouched until regression, security and recovery tests pass.
