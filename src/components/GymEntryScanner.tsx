@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { BrowserQRCodeReader, type IScannerControls } from '@zxing/browser';
-import { auth } from '../lib/firebase.ts';
 
 export function GymEntryScanner({ staffUid }: { staffUid?: string }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -31,10 +30,8 @@ export function GymEntryScanner({ staffUid }: { staffUid?: string }) {
     if (!/^LG1\.[A-Za-z0-9_-]{43}$/.test(value)) { setResult({ok:false,text:'رمز غير صالح'}); return; }
     busy.current = true; setPending(true); stop(); setResult(null);
     try {
-      const user = auth.currentUser;
-      if (!staffUid || !user || user.uid !== staffUid) throw new Error();
-      const token = await user.getIdToken();
-      const response = await fetch('/api/gym-entry/redeem', {method:'POST', headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({code:value}),cache:'no-store'});
+      if (!staffUid) throw new Error();
+      const response = await fetch('/api/gym-entry/redeem', {method:'POST', credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:value}),cache:'no-store'});
       const data = await response.json();
       if (!response.ok || data.ok !== true) throw new Error();
       if (mounted.current) setResult({ok:true,text:'تم تسجيل دخول الجيم بنجاح'});
