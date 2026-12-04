@@ -20,7 +20,7 @@ export async function issueChallenge(conn:PoolConnection,uid:string,purpose:Chal
  return {id,code,expiresAt:now+300000};
 }
 export async function consumeChallenge(conn:PoolConnection,id:string,uid:string,purpose:ChallengePurpose,code:string){
- if(!/^\\d{6}$/.test(code))return false;
+ if(!/^\d{6}$/.test(code))return false;
  const [rows]=await conn.execute<RowDataPacket[]>('SELECT code_digest,expires_at,attempts,consumed_at FROM auth_challenges WHERE id=? AND uid=? AND purpose=? FOR UPDATE',[id,uid,purpose]);
  const row=rows[0],now=Date.now();
  if(!row||row.consumed_at!==null||Number(row.expires_at)<=now||Number(row.attempts)>=5)return false;
