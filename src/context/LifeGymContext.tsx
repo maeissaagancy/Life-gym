@@ -48,6 +48,8 @@ interface LifeGymContextValue {
   activeCustomer: CustomerProfile | undefined;
   isCustomerAuthenticated: boolean;
   setIsCustomerAuthenticated: (auth: boolean) => void;
+  staffSessionVerified: boolean;
+  loadStaffSession: (uid:string)=>Promise<void>;
   activeStaffId: string;
   setActiveStaffId: (id: string) => void;
   activeStaff: StaffProfile | undefined;
@@ -227,6 +229,7 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [activeCustomerUid,setActiveCustomerUid]=useState('');
   const [isCustomerAuthenticated,setIsCustomerAuthenticated]=useState(false);
   const [activeStaffId,setActiveStaffId]=useState('');
+  const [staffSessionVerified,setStaffSessionVerified]=useState(false);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -284,6 +287,16 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return data as T;
   };
 
+  const loadStaffSession=async(uid:string)=>{
+    setStaffSessionVerified(false);
+    const response=await fetch('/api/staff/dashboard',{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok)throw new Error('Staff data unavailable');
+    const result=await response.json(),d=result.data;
+    if(!result.ok||d?.actor?.uid!==uid)throw new Error('Invalid staff session');
+    const actor={...d.actor,active:true} as StaffProfile;
+    setState(prev=>({...emptyState(),cmsContent:d.cms??prev.cmsContent,gymPlans:d.plans?.gym??prev.gymPlans,sportsPlans:d.plans?.sports??prev.sportsPlans,staffProfiles:[actor,...d.staff.filter((s:StaffProfile)=>s.uid!==uid)],customerProfiles:d.customers,customerDependents:d.dependents,gymMemberships:d.gymMemberships,sportsMemberships:d.sportsMemberships,subscriptionRequests:d.requests,sportsAttendance:d.attendance,auditLogs:d.audit}));
+    setActiveStaffId(actor.id);setActiveCustomerUid('');setIsCustomerAuthenticated(false);setStaffSessionVerified(true);
+  };
   const loadMemberSession=async(uid:string)=>{
     const response=await fetch('/api/member/me',{credentials:'same-origin',cache:'no-store'});
     if(!response.ok)throw new Error('Member data unavailable');
@@ -291,12 +304,12 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if(!result.ok||d?.profile?.uid!==uid)throw new Error('Invalid member session');
     const customer=d.profile as CustomerProfile;
     setState(prev=>({...emptyState(),cmsContent:prev.cmsContent,gymPlans:prev.gymPlans,sportsPlans:prev.sportsPlans,customerProfiles:[customer],customerDependents:d.dependents,gymMemberships:d.gymMemberships,sportsMemberships:d.sportsMemberships,sportsAttendance:d.sportsAttendance,subscriptionRequests:d.subscriptionRequests,notifications:d.notifications}));
-    setActiveCustomerUid(uid);setActiveStaffId('');setIsCustomerAuthenticated(true);
+    setActiveCustomerUid(uid);setActiveStaffId('');setStaffSessionVerified(false);setIsCustomerAuthenticated(true);
     return customer;
   };
   useEffect(()=>{
     let cancelled=false;
-    currentSession().then(async actor=>{if(!cancelled&&actor?.kind==='member')await loadMemberSession(actor.uid);}).catch(()=>{if(!cancelled)setIsCustomerAuthenticated(false);});
+    currentSession().then(async actor=>{if(!cancelled&&actor?.kind==='member')await loadMemberSession(actor.uid);else if(!cancelled&&actor?.kind==='staff')await loadStaffSession(actor.uid);}).catch(()=>{if(!cancelled)setIsCustomerAuthenticated(false);});
     return ()=>{cancelled=true;};
   },[]);
   const handleCustomerLogin=async(params:{email:string;password:string})=>{
@@ -327,7 +340,7 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const handleLogout=async()=>{
     try{await signOut();}
     catch{pushToast('error','تعذر إلغاء الجلسة على الخادم');return;}
-    setIsCustomerAuthenticated(false);setActiveCustomerUid('');setActiveStaffId('');
+    setIsCustomerAuthenticated(false);setActiveCustomerUid('');setActiveStaffId('');setStaffSessionVerified(false);
     setState(prev=>({...emptyState(),cmsContent:prev.cmsContent,gymPlans:prev.gymPlans,sportsPlans:prev.sportsPlans}));
     setViewMode('public');pushToast('info','تم تسجيل الخروج بنجاح');
   };
@@ -660,6 +673,8 @@ export const LifeGymProvider: React.FC<{ children: React.ReactNode }> = ({ child
         activeCustomer,
         isCustomerAuthenticated,
         setIsCustomerAuthenticated,
+        staffSessionVerified,
+        loadStaffSession,
         activeStaffId,
         setActiveStaffId,
         activeStaff,
