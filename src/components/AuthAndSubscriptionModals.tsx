@@ -187,7 +187,7 @@ export const AuthAndSubscriptionModals: React.FC = () => {
       `مرحباً لايف جيم، قمت بتقديم طلب اشتراك باسم (${activeCustomer.fullName}) وأرغب في اعتماد وتفعيل الاشتراك.`
     )}`;
     const googleMapsHref = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-      `${state.cmsContent.clubNameAr} ${state.cmsContent.addressText}`
+      `${state.cmsContent.brandNameText} ${state.cmsContent.addressText}`
     )}`;
 
     return (
