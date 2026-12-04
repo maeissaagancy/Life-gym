@@ -2,6 +2,7 @@ import { Router,json } from 'express';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2/promise';
+import { transaction } from './mysql.ts';
 import { mutateDomainState } from './mysqlState.ts';
 import { hashPassword,sameOrigin } from './mysqlAuth.ts';
 import { reserveMemberKeys } from './memberIdentityKeys.ts';
@@ -50,4 +51,21 @@ memberRegistrationApi.post('/session/register/verify',json({limit:'2kb'}),async(
  });
  return res.status(result.ok?200:400).json({ok:result.ok});
  }catch{return res.status(503).json({ok:false});}
+});
+
+memberRegistrationApi.post('/session/register/resend',json({limit:'2kb'}),async(req,res)=>{
+ if(!sameOrigin(req))return res.status(403).json({ok:false});
+ const parsed=z.string().trim().email().max(254).safeParse(req.body?.email);
+ if(!parsed.success)return res.status(400).json({ok:false});
+ let challengeId=randomUUID();
+ try{
+ const result=await transaction(async conn=>{
+ const [rows]=await conn.execute<RowDataPacket[]>('SELECT uid,email FROM identities WHERE email=? AND kind=? AND active=0 AND reset_required=0 FOR UPDATE',[parsed.data.toLowerCase(),'member']);
+ if(!rows[0])return null;
+ const challenge=await issueChallenge(conn,rows[0].uid,'email_verify');
+ return challenge?{...challenge,email:rows[0].email}:null;
+ });
+ if(result){await sendAuthCode(result.email,result.code,'email_verify');challengeId=result.id;}
+ }catch{/* Do not disclose account existence or SMTP details. */}
+ return res.status(202).json({ok:true,challengeId});
 });
