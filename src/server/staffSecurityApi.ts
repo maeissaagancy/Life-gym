@@ -2,6 +2,7 @@ import { Router,json } from 'express';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { RowDataPacket } from 'mysql2/promise';
+import { validateSaudiPhone } from '../lib/validators.ts';
 import { sessionIdentity,sameOrigin } from './mysqlAuth.ts';
 import { mutateDomainState } from './mysqlState.ts';
 import { authorizedStaff } from './accessPolicy.ts';
@@ -32,5 +33,28 @@ staffSecurityApi.post('/staff/security/update',json({limit:'8kb'}),async(req,res
  return {ok:true};
  });
  return res.status(result.ok?200:403).json(result);
+ }catch{return res.status(503).json({ok:false});}
+});
+
+const inviteSchema=z.object({fullName:z.string().trim().min(3).max(150),email:z.string().trim().email().max(254),phone:z.string().max(20),roleCode:roles}).strict();
+staffSecurityApi.post('/staff/security/invite',json({limit:'4kb'}),async(req,res)=>{
+ if(!sameOrigin(req))return res.status(403).json({ok:false});
+ try{
+ const actor=await sessionIdentity(req);if(!actor||actor.kind!=='staff')return res.status(403).json({ok:false});
+ const parsed=inviteSchema.safeParse(req.body);if(!parsed.success)return res.status(400).json({ok:false});
+ const d=parsed.data,email=d.email.toLowerCase(),phone=validateSaudiPhone(d.phone);
+ if(!phone.valid)return res.status(400).json({ok:false});
+ const result=await mutateDomainState(async(state,conn)=>{
+ const admin=authorizedStaff(state,actor,'manage_staff');
+ if(!admin||admin.roleCode!=='system_admin')return {ok:false as const};
+ if(state.staffProfiles.some(s=>s.email.toLowerCase()===email||s.phone===phone.e164)||state.customerProfiles.some(s=>s.email.toLowerCase()===email))return {ok:false as const};
+ const uid='staff_'+randomUUID(),now=new Date().toISOString();
+ await conn.execute('INSERT INTO identities (uid,email,password_hash,kind,active,reset_required) VALUES (?,?,NULL,?,1,1)',[uid,email,'staff']);
+ state.staffProfiles.unshift({id:uid,uid,fullName:d.fullName,email,phone:phone.e164,roleCode:d.roleCode,roleTitleAr:titles[d.roleCode],active:true,createdAt:now});
+ state.auditLogs.unshift({id:randomUUID(),actorType:'staff',actorId:admin.id,actorName:admin.fullName,action:'STAFF_INVITE',entityType:'staff',entityId:uid,summaryAr:'إنشاء دعوة موظف',afterSnapshot:{roleCode:d.roleCode},createdAt:now});
+ return {ok:true as const};
+ });
+ if(!result.ok)return res.status(403).json({ok:false});
+ return res.status(201).json({ok:true,setupRequired:true});
  }catch{return res.status(503).json({ok:false});}
 });
