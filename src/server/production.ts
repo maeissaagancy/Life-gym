@@ -1,3 +1,4 @@
+import {contactApi} from './contactApi.ts';
 import { memberRegistrationApi } from './memberRegistrationApi.ts';
 import { passwordResetApi } from './passwordResetApi.ts';
 import { staffSecurityApi } from './staffSecurityApi.ts';
@@ -38,6 +39,7 @@ app.use((req,res,next)=>{void mysqlEntryApi(req,res,next).catch(()=>{if(!res.hea
 app.get('/api/public/content',publicDataApi);
 app.get('/api/member/me',memberReadApi);
 app.get('/api/staff/dashboard',staffReadApi);
+app.use('/api',contactApi);
 app.use('/api',domainApi);
 app.use('/api',contentAdminApi);
 app.use('/api',staffSecurityApi);
