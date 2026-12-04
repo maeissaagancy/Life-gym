@@ -1,3 +1,4 @@
+import { domainApi } from './domainApi.ts';
 import { publicDataApi } from './publicDataApi.ts';
 import express from 'express';
 import path from 'node:path';
@@ -25,6 +26,7 @@ app.get('/api/session/me',async(req,res)=>{try{const actor=await sessionIdentity
 app.post('/api/session/logout',async(req,res)=>{if(!sameOrigin(req))return res.status(403).json({ok:false});try{await logout(req,res);return res.json({ok:true});}catch{return res.status(503).json({ok:false});}});
 app.use((req,res,next)=>{void mysqlEntryApi(req,res,next).catch(()=>{if(!res.headersSent)res.status(503).json({ok:false});});});
 app.get('/api/public/content',publicDataApi);
+app.use('/api',domainApi);
 // Never expose the legacy unauthenticated state or restore endpoints.
 app.use('/api',(_req,res)=>res.status(404).json({ok:false,error:'Endpoint unavailable'}));
 const dist=path.resolve(process.cwd(),'dist');
