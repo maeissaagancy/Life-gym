@@ -1,3 +1,5 @@
+import {issueChallenge} from './authChallenge.ts';
+import {sendAuthCode} from './authMail.ts';
 import {Router,json} from 'express';
 import {z} from 'zod';
 import {randomUUID} from 'node:crypto';
@@ -27,8 +29,12 @@ childAccountApi.post('/dependents/link-account',json({limit:'8kb'}),async(req,re
  for(const link of state.dependentAccountLinks)if(link.independentAccountUid===oldUid)link.independentAccountUid=uid;
  await conn.execute('INSERT INTO identities (uid,email,password_hash,kind,active,reset_required) VALUES (?,?,?,\'member\',0,0)',[uid,profile.email,passwordHash]);
  await reserveMemberKeys(conn,uid,{nationalId:profile.nationalId,phone:profile.phone,membershipNumber:profile.membershipNumber});
- return {ok:true,verificationRequired:true};
+ const challenge=await issueChallenge(conn,uid,'email_verify');
+ if(!challenge)throw new Error('Challenge unavailable');
+ return {ok:true,verificationRequired:true,challenge,email:profile.email};
  });
- return res.status(result.ok?201:400).json(result);
+ if(!result.ok||!('challenge' in result)||!result.challenge)return res.status(400).json({ok:false,error:result.error});
+ try{await sendAuthCode(result.email!,result.challenge.code,'email_verify');}catch{return res.status(201).json({ok:true,verificationRequired:true,deliveryPending:true});}
+ return res.status(201).json({ok:true,verificationRequired:true});
  }catch{return res.status(409).json({ok:false,error:'تعذر إنشاء الحساب أو توجد بيانات مسجلة مسبقاً'});}
 });
