@@ -1,3 +1,4 @@
+import {childAccountApi} from './childAccountApi.ts';
 import {contactApi} from './contactApi.ts';
 import { memberRegistrationApi } from './memberRegistrationApi.ts';
 import { passwordResetApi } from './passwordResetApi.ts';
@@ -40,6 +41,7 @@ app.get('/api/public/content',publicDataApi);
 app.get('/api/member/me',memberReadApi);
 app.get('/api/staff/dashboard',staffReadApi);
 app.use('/api',contactApi);
+app.use('/api',childAccountApi);
 app.use('/api',domainApi);
 app.use('/api',contentAdminApi);
 app.use('/api',staffSecurityApi);
