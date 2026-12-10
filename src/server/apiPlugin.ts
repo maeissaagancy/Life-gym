@@ -99,6 +99,8 @@ async function readJsonBody(req: IncomingMessage): Promise<any> {
 function sendJson(res: ServerResponse, status: number, payload: unknown) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.end(JSON.stringify(payload));
 }
 
@@ -126,10 +128,24 @@ export function lifeGymApiPlugin(): Plugin {
           return next();
         }
 
-        const state = getServerState();
+        // This preview API exposes whole-state data and is not a production backend.
+        // Fail closed unless explicitly enabled for local development.
+        const localHost = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(req.headers.host || '');
+        const localPeer = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
+        if (process.env.NODE_ENV === 'production' || process.env.LIFEGYM_ENABLE_LOCAL_PREVIEW_API !== 'true' || !localHost || !localPeer) {
+          return sendJson(res, 403, { ok: false, error: 'Preview API unavailable' });
+        }
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          const origin = req.headers.origin;
+          if (origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host) {
+            return sendJson(res, 403, { ok: false, error: 'Forbidden' });
+          }
+        }
+
         const clientIp = req.socket.remoteAddress || 'local';
 
         try {
+          const state = getServerState();
           if (url === '/api/state' && req.method === 'GET') {
             return sendJson(res, 200, { ok: true, state });
           }
@@ -287,10 +303,11 @@ export function lifeGymApiPlugin(): Plugin {
           }
 
           return sendJson(res, 404, { ok: false, error: 'Route not found' });
-        } catch (err: any) {
+        } catch {
+          console.error('LIFEGYM_PREVIEW_REQUEST_FAILED');
           return sendJson(res, 500, {
             ok: false,
-            error: err?.message || 'حدث خطأ غير متوقع في الخادم',
+            error: 'حدث خطأ غير متوقع في الخادم',
           });
         }
       });
