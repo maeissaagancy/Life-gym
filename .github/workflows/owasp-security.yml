@@ -24,5 +24,6 @@ jobs:
       - run: bun audit --audit-level=high
       - name: Verify application
         run: |
+          bun test tests/owasp-preview-api.test.mjs
           bun run lint
           bun run build
